@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 一级分类项：左侧 3dp 竖条作为选中指示，未选中时透明。
+     整行 28dp / 11sp，小屏里一屏能多放几项，也不至于压过右侧课件卡片的视觉权重。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/headingItem"
+    android:layout_width="match_parent"
+    android:layout_height="28dp"
+    android:layout_marginBottom="2dp"
+    android:background="@drawable/bg_heading_selector"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="8dp">
+
+    <View
+        android:id="@+id/headingIndicator"
+        android:layout_width="3dp"
+        android:layout_height="12dp"
+        android:background="@color/accent"
+        android:visibility="invisible" />
+
+    <TextView
+        android:id="@+id/headingName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="7dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/text_primary"
+        android:textSize="11sp" />
+</LinearLayout>

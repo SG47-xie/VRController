@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 课件封面容器：只圆上面两角，与 bg_card 的 12dp 圆角对齐，
+     配合 clipToOutline 裁掉 centerCrop 溢出的直角 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/bg_card_pressed" />
+    <corners
+        android:topLeftRadius="12dp"
+        android:topRightRadius="12dp" />
+</shape>

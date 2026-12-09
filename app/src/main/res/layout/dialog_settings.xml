@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/bg_panel"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/settings"
+        android:textSize="18sp"
+        android:textColor="@color/text_primary"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/screenOnBtn"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="16dp"
+        android:text="@string/screen_on"
+        android:textAllCaps="false"
+        android:backgroundTint="@color/bg_card"
+        android:textColor="@color/text_primary" />
+
+    <Button
+        android:id="@+id/screenOffBtn"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/screen_off"
+        android:textAllCaps="false"
+        android:backgroundTint="@color/bg_card"
+        android:textColor="@color/text_primary" />
+
+    <Button
+        android:id="@+id/rebootBtn"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/reboot"
+        android:textAllCaps="false"
+        android:backgroundTint="@color/status_warn"
+        android:textColor="@color/bg_main" />
+
+    <Button
+        android:id="@+id/shutdownBtn"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/shutdown"
+        android:textAllCaps="false"
+        android:backgroundTint="@color/status_error"
+        android:textColor="@color/bg_main" />
+
+    <Button
+        android:id="@+id/closeBtn"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="16dp"
+        android:text="@string/cancel"
+        android:textAllCaps="false"
+        android:backgroundTint="@color/primary" />
+</LinearLayout>

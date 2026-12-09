@@ -1,0 +1,4 @@
+include ':common'
+include ':app'
+include ':wsservice'
+include ':streamservice'

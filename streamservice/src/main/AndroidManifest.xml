@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sg.v2.streamservice">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Pico ToBService 授权校验（prot=normal，声明即授予）。
+         屏幕/音频采集等接口还需要 pico_advance_interface，见下方 meta-data -->
+    <uses-permission android:name="com.pvr.tobactivate.permission.AUTH_CHECK" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:usesCleartextTraffic="true">
+
+        <!-- ToBService 高级接口鉴权开关，缺少时 pbsStartRecordScreenBySurface /
+             pbsStartRecordAudio 等接口会因 checkAuth failed 被拒绝。
+             详见 app 模块同名注释 -->
+        <meta-data
+            android:name="pico_advance_interface"
+            android:value="true" />
+
+        <service
+            android:name=".StreamForegroundService"
+            android:exported="true"
+            android:foregroundServiceType="mediaProjection">
+            <intent-filter>
+                <action android:name="com.sg.v2.streamservice.ACTION_START" />
+                <action android:name="com.sg.v2.streamservice.ACTION_STOP" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

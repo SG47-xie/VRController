@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 课件卡片：只留封面。
+     服务端上传的封面图里已经画了课件名称（水印式排版），卡片下方再重复一遍属于冗余，
+     因此名称文字默认隐藏，封面铺满整张卡片。
+     courseName 节点保留：万一以后换成不带文字的封面，把 visibility 改回 visible 即可。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/courseItem"
+    android:layout_width="match_parent"
+    android:layout_height="84dp"
+    android:background="@drawable/bg_course_card"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/coverBox"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_cover_placeholder">
+
+        <ImageView
+            android:id="@+id/courseIcon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/course_icon_desc"
+            android:scaleType="centerCrop" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/courseName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="2"
+        android:padding="4dp"
+        android:textColor="@color/text_primary"
+        android:textSize="11sp"
+        android:visibility="gone" />
+</LinearLayout>

@@ -1,0 +1,32 @@
+# ── 构建产物 ──
+build/
+.gradle/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ── IDE ──
+.idea/
+*.iml
+*.hprof
+
+# ── 本地环境（各机器路径不同，不入库）──
+local.properties
+.DS_Store
+Thumbs.db
+
+# ── 签名（如后续加入，避免误传私钥）──
+*.jks
+*.keystore
+keystore.properties
+
+# ── 根目录调试残留 ──
+# uiautomator dump 与界面截图，仅用于开发期验证，不是源码资源。
+# 注意必须加前导 / 限定在根目录：写成 *.xml 会连
+# AndroidManifest.xml 和 res/layout/*.xml 一起忽略掉。
+/*.xml
+/*.png
+/cfg.json
+
+# 注意：common/libs/*.jar 与 streamservice/libs/*.aar 是构建必需依赖，
+# 故意不在此忽略。

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sg.v2.wsservice">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Pico ToBService 授权校验（prot=normal，声明即授予）。
+         只用于访问 com.pvr.tobactivate 的授权 Provider，高级接口鉴权见 pico_advance_interface -->
+    <uses-permission android:name="com.pvr.tobactivate.permission.AUTH_CHECK" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:usesCleartextTraffic="true">
+
+        <!-- ToBService 高级接口鉴权开关，缺少时 pbsControlAPPManger 静默安装返回 2。
+             详见 app 模块同名注释（ToBService 会读调用方 metaData 的该 key） -->
+        <meta-data
+            android:name="pico_advance_interface"
+            android:value="true" />
+
+        <service
+            android:name=".WsForegroundService"
+            android:exported="true"
+            android:permission="android.permission.INTERNET">
+            <intent-filter>
+                <action android:name="com.sg.v2.wsservice.ACTION_START" />
+                <action android:name="com.sg.v2.wsservice.ACTION_STOP" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

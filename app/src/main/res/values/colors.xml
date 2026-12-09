@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 深色播控界面配色。
+     层次：bg_main（最底） < bg_panel（左栏） < bg_card（卡片） < bg_card_pressed（悬停/按下）
+     强调色统一走蓝色系（与「登录」按钮同色），不再混入青绿色，避免小屏上出现第三种色相。 -->
+<resources>
+    <color name="bg_main">#FF0E1219</color>
+    <color name="bg_panel">#FF161D27</color>
+    <color name="bg_panel_top">#FF1C2531</color>
+    <color name="bg_panel_bottom">#FF121821</color>
+    <color name="bg_card">#FF1F2836</color>
+    <color name="bg_card_pressed">#FF2A3547</color>
+    <color name="bg_card_alt">#FF232E3D</color>
+
+    <color name="primary">#FF3D7BFF</color>
+    <color name="primary_dark">#FF2A5BCC</color>
+    <color name="primary_light">#FF6D9BFF</color>
+    <color name="primary_soft">#334B86FF</color>
+
+    <!-- accent 已统一为蓝色（原 #FF00D0A8 青绿），保留名字以免大面积改引用 -->
+    <color name="accent">#FF4B86FF</color>
+    <color name="accent_soft">#334B86FF</color>
+
+    <color name="text_primary">#FFF2F5FA</color>
+    <color name="text_secondary">#FF8B9AB0</color>
+    <color name="text_tertiary">#FF5F6E82</color>
+    <color name="divider">#FF2B3644</color>
+    <color name="stroke_soft">#FF303C4D</color>
+
+    <!-- 状态点专用色：绿=正常、红=断开/异常、琥珀=过渡中。
+         与强调蓝区分开——强调色只用于「选中」，状态色只用于「连没连上」。 -->
+    <color name="status_ok">#FF22C55E</color>
+    <color name="status_warn">#FFFFB020</color>
+    <color name="status_error">#FFFF4D5E</color>
+    <color name="scrim">#CC000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

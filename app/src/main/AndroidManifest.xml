@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sg.v2.main">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- Pico ToBService 授权校验：prot=normal，声明即授予。
+         该权限只用于访问 com.pvr.tobactivate 的授权 Provider，
+         并不参与 pbsControlAPPManger 等高级接口的鉴权（见下方 pico_advance_interface）。 -->
+    <uses-permission android:name="com.pvr.tobactivate.permission.AUTH_CHECK" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:requestLegacyExternalStorage="true"
+        android:theme="@style/Theme.VRControlV2"
+        android:usesCleartextTraffic="true">
+
+        <!-- ToBService 高级接口鉴权开关（AUTH_CHECK 权限是不够的）。
+             ToBService 内部逻辑（smali: d/g/h/u/l.smali#a(Context,Z)）：
+               1) 设备已 Device Owner，或调用方是系统应用，或 ToB 后台授权过 -> 进入第 2 关
+               2) 再检查调用方 ApplicationInfo.metaData 是否 containsKey("pico_advance_interface")
+               缺这一步会打印 "callingPackage hasn't meta-data / checkAuth failed"，
+               表现为 pbsControlAPPManger 静默安装返回 2。
+             值本身不校验（仅 containsKey），按 Pico 官方约定填 "true"。 -->
+        <meta-data
+            android:name="pico_advance_interface"
+            android:value="true" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.sg.v2.main.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

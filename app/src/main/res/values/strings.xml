@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VR教学播控系统</string>
+    <string name="title_courses">课程资源</string>
+    <string name="title_device">设备状态</string>
+    <string name="status_online">服务器已连接</string>
+    <string name="status_offline">服务器断开</string>
+    <!-- 左栏状态行用的短文案：和推流状态挤在同一行，只保留能一眼扫到的两个字 -->
+    <string name="status_online_short">已连接</string>
+    <string name="status_offline_short">断开</string>
+    <string name="stream_idle">未推流</string>
+    <string name="stream_connecting">连接中</string>
+    <string name="stream_running">推流中</string>
+    <string name="stream_error">推流异常</string>
+    <!-- 服务器断开时推流状态同步显示「断开」，与服务器状态点颜色保持一致 -->
+    <string name="stream_disconnected">断开</string>
+    <string name="login_title">验证码登录</string>
+    <!-- 验证码框改为 5 个方格后不再需要占位提示词，login_hint 仅保留给格式校验的 Toast 使用 -->
+    <string name="login_hint">请输入 5 位数字或字母验证码</string>
+    <!-- 验证码登录失败的具体原因 -->
+    <string name="login_err_incomplete">请输入完整的 5 位验证码</string>
+    <string name="login_err_format">验证码只能是数字或字母</string>
+    <string name="login_err_wrong">验证码错误，请重新输入</string>
+    <string name="login_err_network">网络异常，请稍后重试</string>
+    <string name="login_button">登录</string>
+    <string name="logout_button">退出登录</string>
+    <string name="user_guest">游客模式</string>
+    <!-- 用户模式下尚未完成验证码登录时的状态文案 -->
+    <string name="not_logged_in">未登录</string>
+    <string name="logged_in">已登录</string>
+    <string name="battery">电量</string>
+    <string name="battery_empty">电量 --</string>
+    <string name="sn">设备编号</string>
+    <!-- 设备信息卡：标题位服务端未下发设备名时，用 SN 尾号兜底 -->
+    <string name="device_unknown">设备未登记</string>
+    <string name="device_short">设备 %1$s</string>
+    <string name="sn_format">SN %1$s</string>
+    <string name="stream_start">开始推流</string>
+    <string name="stream_stop">停止推流</string>
+    <string name="settings">系统设置</string>
+    <string name="empty_courses">暂无课程资源</string>
+    <string name="loading">加载中…</string>
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
+    <string name="reboot">重启设备</string>
+    <string name="shutdown">关机</string>
+    <string name="reboot_short">重启</string>
+    <string name="confirm_reboot">确定要重启设备吗？重启期间播控会中断。</string>
+    <string name="confirm_shutdown">确定要关闭设备吗？关机后将无法远程唤醒。</string>
+    <string name="device_not_ready">设备服务未就绪，请稍后重试</string>
+    <string name="screen_on">亮屏</string>
+    <string name="screen_off">灭屏</string>
+    <string name="tip_expired">资源已过期，请联系管理员</string>
+    <string name="title_categories">课程分类</string>
+    <string name="downloading_course">正在下载课件</string>
+    <string name="course_icon_desc">课件图标</string>
+    <string name="version_format">版本 %1$s</string>
+    <!-- 固定教学专网（SSID/密码在 WifiController 里写死） -->
+    <string name="wifi_disconnected">WiFi 未连接</string>
+    <string name="wifi_connecting">WiFi 连接中…</string>
+    <string name="wifi_connected">WiFi 已连接</string>
+    <!-- 当前连的不是配置文件里的专网时，直接给结论，不显示具体网络名 -->
+    <string name="wifi_other">当前网络非设定网络</string>
+    <string name="wifi_connect">连接</string>
+    <!-- 顶部时钟：MM-dd HH:mm，只到分钟 -->
+    <string name="clock_placeholder">00-00 00:00</string>
+</resources>
