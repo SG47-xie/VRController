@@ -43,6 +43,7 @@ import com.sg.v2.common.util.ResourcePaths
 import com.squareup.picasso.Picasso
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,6 +126,14 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
     private var pendingTotal = 0
     /** 资源列表刷新防重入标志 */
     private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
+    /**
+     * 刷新期间又被请求刷新的标记。
+     *
+     * 只做防重入会把后来的请求直接丢掉：卸载课件后立刻刷新，若正好撞上
+     * 别的刷新在跑，本次刷新被吞掉，界面上「已卸载的课件」就一直留在列表里。
+     * 这里改成「忙则记账，跑完再补一次」。
+     */
+    private val refreshPending = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** 登录接口返回的原始 data（含 RealName / MemberID 等），null 表示未登录 */
     private var loginUser: String? = null
@@ -1027,11 +1036,13 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
      *
      * 用 [refreshing] 做防重入：WS 重连、资源下发消息、安装完成回调
      * 都可能同时触发，重入会导致列表重复提交和重复下载。
+     * 重入时不丢请求，只打 [refreshPending] 标记，等本轮结束后自动补刷一次。
      */
     private fun refreshCourses() {
         // 防重入：WS 重连、资源下发消息、安装回调可能同时触发刷新
         if (!refreshing.compareAndSet(false, true)) {
-            L.i(TAG, "资源列表正在刷新，忽略本次请求")
+            refreshPending.set(true)
+            L.i(TAG, "资源列表正在刷新，本次请求排队到下一轮")
             return
         }
         scope.launch {
@@ -1066,6 +1077,11 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
                 }
             } finally {
                 refreshing.set(false)
+                // 本轮期间有人请求过刷新，补一次（先清标记再调用，避免死循环）
+                if (refreshPending.compareAndSet(true, false)) {
+                    L.i(TAG, "执行排队中的资源刷新")
+                    refreshCourses()
+                }
             }
         }
     }
@@ -1556,6 +1572,11 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
      * 只卸载应用并调 `VR/VR_Resource_Del`。残留文件在下次下发同名资源时
      * 会被直接覆盖，不值得为此增加删除失败的风险。
      *
+     * 顺序不能反：先让服务端把这条资源标记为删除，再拉列表。
+     * 旧版是 API 回调成功后再 `postDelayed(UpdateResourcesList, 1000)`，
+     * 留 1 秒给服务端落库；这里同样延迟，否则刚删完就拉，服务端还没处理完，
+     * 刷回来的列表里课件依旧在，表现为「卸载了但列表没变」。
+     *
      * 返回码：0=成功；-1 旧版也按成功处理（应用本来就没装）；
      * 1=失败、2=无权限（缺 AUTH_CHECK）、101+ 为系统卸载错误码。
      */
@@ -1566,12 +1587,7 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
         }
         val code = DeviceControllerFactory.get().uninstallApp(packageName)
         L.i(TAG, "卸载 $packageName 返回码=$code")
-        if (code == 0 || code == -1) {
-            scope.launch {
-                resources.notifyUninstalled(resourcesId)
-                refreshCourses()
-            }
-        } else {
+        if (code != 0 && code != -1) {
             val reason = when (code) {
                 1 -> "卸载失败"
                 2 -> "无权限卸载（缺 AUTH_CHECK）"
@@ -1579,6 +1595,25 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
             }
             L.w(TAG, "卸载 $packageName 失败：$reason")
             Toast.makeText(this, reason, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        scope.launch {
+            // 1) 上报服务端。resourcesId <= 0 时 notifyUninstalled 直接返回 true（无资源可删）
+            var ok = resources.notifyUninstalled(resourcesId)
+            if (!ok) {
+                // 网络抖动很常见，重试一次；仍失败就只留日志，不阻塞本地列表刷新
+                L.w(TAG, "VR_Resource_Del 上报失败，1s 后重试（ResourcesID=$resourcesId）")
+                delay(1000)
+                ok = resources.notifyUninstalled(resourcesId)
+            }
+            if (!ok) {
+                L.w(TAG, "VR_Resource_Del 最终失败，服务端仍认为课件存在，下次下发会重新安装")
+            }
+
+            // 2) 等服务端落库后再刷新（对齐旧版 postDelayed 1000）
+            delay(1000)
+            refreshCourses()
         }
     }
 
