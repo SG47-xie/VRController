@@ -33,6 +33,7 @@ import com.sg.v2.common.model.CourseInfo
 import com.sg.v2.common.model.CourseList
 import com.sg.v2.common.model.DeviceControlMessage
 import com.sg.v2.common.model.MsgType
+import com.sg.v2.common.model.ResCmdMessage
 import com.sg.v2.common.model.ResInfo
 import com.sg.v2.common.model.UserStatusMessage
 import com.sg.v2.common.net.ApiClient
@@ -189,6 +190,15 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
     private var loginDialog: AlertDialog? = null
     /** 服务端 WS 是否已连接；自动推流的前置条件。 */
     @Volatile private var serverConnected = false
+
+    /**
+     * 主界面是否在前台。
+     *
+     * 用于资源控制指令的过滤：旧版 `getCurrentAppStatus()` 同义。
+     * 播控在前台说明人正在操作界面，此时远程「打开课件」「卸载」会打断操作，
+     * 只有「关闭课件」无条件执行（通常是课件卡死需要强制退出）。
+     */
+    @Volatile private var isForeground = false
     /** WiFi 正在连接中：期间状态行显示「连接中」并隐藏按钮，避免重复点击 */
     @Volatile private var wifiConnecting = false
 
@@ -1430,6 +1440,27 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
 
             L.i(TAG, "设备控制命令 Cmd=$cmd")
             when (cmd) {
+                // 1=亮屏 / 2=灭屏。旧版由 Android 端直接调 ToBService，
+                // V2 里 DeviceController 已有实现，这里必须显式调用——
+                // 之前这里只有 else 打日志，服务端下发亮屏/灭屏设备毫无反应。
+                1 -> {
+                    L.i(TAG, "Cmd=1 亮屏")
+                    DeviceControllerFactory.get().screenOn()
+                }
+                2 -> {
+                    L.i(TAG, "Cmd=2 灭屏")
+                    DeviceControllerFactory.get().screenOff()
+                }
+                // 3=关机 / 4=重启。执行后本进程会被杀掉，日志可能来不及落盘，
+                // 所以先打日志再下发。
+                3 -> {
+                    L.i(TAG, "Cmd=3 关机")
+                    DeviceControllerFactory.get().shutdown()
+                }
+                4 -> {
+                    L.i(TAG, "Cmd=4 重启")
+                    DeviceControllerFactory.get().reboot()
+                }
                 // 5=刷新：旧版是「停录屏服务 → 500ms 后重拉」，这里等价为强制重建，
                 // 并按小分辨率推（640x360 不带音频，对齐 InitScreenRecordScreen(false)）
                 5 -> {
@@ -1446,10 +1477,108 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
                         restartStream("设备控制全屏", STREAM_MODE_FULL)
                     }
                 }
-                else -> L.i(TAG, "Cmd=$cmd 由 ToBService 侧处理（亮屏/灭屏/关机/重启），本进程不干预")
+                else -> L.w(TAG, "未识别的设备控制 Cmd=$cmd，忽略")
             }
         } catch (e: Exception) {
             L.e(TAG, "解析设备控制消息失败", e)
+        }
+    }
+
+    /**
+     * 处理资源控制下发（MsgType=2）。
+     *
+     * 报文：`{ MsgType:2, MD5, Data:{ DeviceSN, ResourcesID, PackageName, Cmd } }`
+     * Cmd 语义对齐旧版 `WebSocketService.getResController`：
+     *   1=打开课件 / 2=关闭课件 / 3=卸载课件
+     *
+     * **过滤规则**：播控在前台时，除「关闭」外全部忽略。
+     * 人正在界面上操作，远程启动或卸载会打断他；而「关闭」通常是为了
+     * 强制退出卡死的课件，任何时候都该执行。
+     *
+     * 打开课件走 [openCourse]，与手动点击完全同一条路径——
+     * 这样登录校验、安装校验、写 `SG_LocalDate.Json` 都不会漏。
+     */
+    private fun handleResourceControlMessage(message: String) {
+        try {
+            val msg = gson.fromJson(message, ResCmdMessage::class.java) ?: return
+            val data = msg.data ?: return
+
+            val sn = data.deviceSn
+            val localSn = DeviceControllerFactory.get().getDeviceSn()
+            if (!sn.isNullOrBlank() && sn != localSn) {
+                L.i(TAG, "资源控制消息非本机($sn != $localSn)，忽略")
+                return
+            }
+
+            val cmd = data.cmd ?: return
+            val pkg = data.packageName.orEmpty()
+            val resId = data.resourcesId ?: 0
+            L.i(TAG, "资源控制 Cmd=$cmd package=$pkg resourcesId=$resId")
+
+            if (isForeground && cmd != 2) {
+                L.i(TAG, "播控在前台，忽略资源控制 Cmd=$cmd（仅关闭指令无条件执行）")
+                return
+            }
+
+            when (cmd) {
+                1 -> {
+                    if (pkg.isBlank()) {
+                        L.w(TAG, "Cmd=1 缺少 PackageName，忽略")
+                        return
+                    }
+                    // 优先取列表里的完整条目：写交接文件需要 resourcesName 等字段，
+                    // 服务端只给了包名和资源 ID，缺失的字段用默认值兜住。
+                    val course = allCourses.firstOrNull { it.appId == pkg }
+                        ?: CourseInfo(appId = pkg, resourcesId = resId)
+                    L.i(TAG, "Cmd=1 远程打开课件 $pkg")
+                    openCourse(course)
+                }
+                2 -> {
+                    if (pkg.isBlank()) {
+                        L.w(TAG, "Cmd=2 缺少 PackageName，忽略")
+                        return
+                    }
+                    L.i(TAG, "Cmd=2 远程关闭课件 $pkg")
+                    DeviceControllerFactory.get().killApp(pkg)
+                }
+                3 -> uninstallCourse(pkg, resId)
+                else -> L.w(TAG, "未识别的资源控制 Cmd=$cmd，忽略")
+            }
+        } catch (e: Exception) {
+            L.e(TAG, "解析资源控制消息失败", e)
+        }
+    }
+
+    /**
+     * 远程卸载课件：静默卸载 → 通知服务端 → 刷新列表。
+     *
+     * 与旧版 `AppInstaller.UnloadApp` 一致：**不删本地 APK 与封面图**，
+     * 只卸载应用并调 `VR/VR_Resource_Del`。残留文件在下次下发同名资源时
+     * 会被直接覆盖，不值得为此增加删除失败的风险。
+     *
+     * 返回码：0=成功；-1 旧版也按成功处理（应用本来就没装）；
+     * 1=失败、2=无权限（缺 AUTH_CHECK）、101+ 为系统卸载错误码。
+     */
+    private fun uninstallCourse(packageName: String, resourcesId: Int) {
+        if (packageName.isBlank()) {
+            L.w(TAG, "卸载失败：包名为空")
+            return
+        }
+        val code = DeviceControllerFactory.get().uninstallApp(packageName)
+        L.i(TAG, "卸载 $packageName 返回码=$code")
+        if (code == 0 || code == -1) {
+            scope.launch {
+                resources.notifyUninstalled(resourcesId)
+                refreshCourses()
+            }
+        } else {
+            val reason = when (code) {
+                1 -> "卸载失败"
+                2 -> "无权限卸载（缺 AUTH_CHECK）"
+                else -> "卸载失败，返回码 $code"
+            }
+            L.w(TAG, "卸载 $packageName 失败：$reason")
+            Toast.makeText(this, reason, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1592,7 +1721,7 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
                         }
                         Toast.makeText(this, "收到资源更新", Toast.LENGTH_SHORT).show()
                     }
-                    MsgType.RESOURCE_CONTROL -> L.i(TAG, "资源控制命令：暂未实现具体处理")
+                    MsgType.RESOURCE_CONTROL -> handleResourceControlMessage(message)
                     MsgType.DEVICE_CONTROL -> handleDeviceControlMessage(message)
                     MsgType.USER_INFO -> L.i(TAG, "用户信息下发：当前版本未使用")
                     MsgType.USER_MODE -> handleUserModeMessage(message)
@@ -1628,6 +1757,7 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
      */
     override fun onResume() {
         super.onResume()
+        isForeground = true
         // 回到前台立刻刷新一次电量，再按 30s 轮询；重复 post 前先清一次，避免叠加多个任务
         handler.removeCallbacks(batteryTicker)
         handler.post(batteryTicker)
@@ -1650,6 +1780,7 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
      * 「切网后自动连回专网」的检测，后台也需要保持工作。
      */
     override fun onPause() {
+        isForeground = false
         handler.removeCallbacks(batteryTicker)
         handler.removeCallbacks(connTicker)
         handler.removeCallbacks(clockTicker)
