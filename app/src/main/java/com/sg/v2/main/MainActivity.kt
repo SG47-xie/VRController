@@ -26,6 +26,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.gson.Gson
 import com.sg.v2.common.config.AppConfig
+import com.sg.v2.common.config.LocalDateInfo
+import com.sg.v2.common.config.LocalDateStore
 import com.sg.v2.common.device.DeviceControllerFactory
 import com.sg.v2.common.model.CourseInfo
 import com.sg.v2.common.model.CourseList
@@ -189,6 +191,16 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
     @Volatile private var serverConnected = false
     /** WiFi 正在连接中：期间状态行显示「连接中」并隐藏按钮，避免重复点击 */
     @Volatile private var wifiConnecting = false
+
+    /**
+     * 缓存的 AccessToken，写 `SG_LocalDate.Json` 时用。
+     *
+     * 主进程本身不需要 token（WS 的 token 由 wsservice 自己取），
+     * 但课件 APK 需要，旧版也是从播控端拿到后写进交接文件的。
+     * 在 WS 连上时拉一次并缓存，避免每次启动课件都发一次 HTTP。
+     * 取不到时留空串——课件仍能靠 DeviceSN 自己换 token。
+     */
+    @Volatile private var cachedAccessToken: String = ""
     /** 推流状态行当前展示的文案资源，用于「只在变化时打日志」 */
     private var lastStreamTextRes = 0
     /**
@@ -1182,9 +1194,60 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
             refreshCourses()
             return
         }
+        // 顺序不能反：先写交接文件，再启动课件。课件一启动就会去读它，
+        // 写晚了会读到上一次的旧数据（旧用户、旧 ResourcesID）。
+        writeLocalDate(course)
         DeviceControllerFactory.get().launchApp(course.appId)
         // 与旧项目一致：启动课件后向服务端上报验证
         scope.launch { resources.verifyOpened(course.appId) }
+    }
+
+    /**
+     * 写 `SG_LocalDate.Json`，把当前会话上下文交给即将启动的课件 APK。
+     *
+     * 对应旧版 `PlatformWrapper.StartActivity`：填好 `LocalDateInfo` →
+     * `FileUtil.writeJsonToFile("SG_LocalDate.Json", json)` → `StartActivity`。
+     * 路径、字段名、取值口径全部沿用旧版，课件端不需要任何改动。
+     *
+     * 字段来源：
+     * - 服务器地址 / 签名凭据：`server_config.json`
+     * - 令牌：WS 连上时缓存的值（可能为空，课件可自行用 DeviceSN 换取）
+     * - 用户身份：登录接口返回的 `data`（MemberID / RealName / Cannumber）
+     * - `StatusID`：0=用户模式 1=游客模式，与旧版 `GetUserState` 一致
+     *
+     * 写入失败不影响启动：课件读不到文件会自己降级，不该因此打不开。
+     */
+    private fun writeLocalDate(course: CourseInfo) {
+        try {
+            val cfg = AppConfig.getConfig(this)
+            val data = loginUser?.let { raw ->
+                runCatching {
+                    com.google.gson.JsonParser().parse(raw).asJsonObject
+                }.getOrNull()
+            }
+            // 服务端字段可能是 null 或缺省，统一转成空串，保持旧版「全字符串」结构
+            fun str(key: String): String =
+                data?.get(key)?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+
+            val info = LocalDateInfo(
+                deviceSn = DeviceControllerFactory.get().getDeviceSn(),
+                apiHttpUrl = cfg.httpUrl,
+                accessKey = cfg.accessKey,
+                accessSecret = cfg.accessSecret,
+                accessToken = cachedAccessToken,
+                vrRecordsAdd = LocalDateStore.VR_RECORDS_ADD,
+                statusId = if (userMode) "0" else "1",
+                memberId = str("MemberID"),
+                // RealName 缺失时退回界面显示的名字，避免课件里显示空白
+                realName = str("RealName").ifBlank { loginUserName.orEmpty() },
+                // 旧版验证码登录把考号写进 Phone 字段，照抄
+                phone = str("Cannumber"),
+                resourcesId = course.resourcesId.toString()
+            )
+            LocalDateStore.write(this, info)
+        } catch (e: Exception) {
+            L.e(TAG, "写 SG_LocalDate 失败", e)
+        }
     }
 
     /**
@@ -1308,6 +1371,16 @@ class MainActivity : AppCompatActivity(), ServiceConnector.Listener {
             updateStreamStatus(connector.getStreamState())
             if (connected) {
                 refreshCourses()
+                // 顺手取一次 AccessToken 缓存起来：启动课件时要把 token 写进
+                // SG_LocalDate.Json 交给课件，而写文件必须同步完成，不能现取。
+                // 失败不影响任何流程，留空串即可。
+                scope.launch {
+                    val token = api.getAccessToken(DeviceControllerFactory.get().getDeviceSn())
+                    if (!token.isNullOrBlank()) {
+                        cachedAccessToken = token
+                        L.i(TAG, "已缓存 AccessToken（供课件交接文件使用）")
+                    }
+                }
                 if (!hasEverConnected) {
                     // 进程启动后首次连上：按需启动，不清空已在推流的状态
                     hasEverConnected = true
